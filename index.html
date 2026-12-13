@@ -198,6 +198,24 @@ a{text-decoration:none;color:inherit;}
 .cart-item-unavailable .cart-item-sub{color:var(--red);text-decoration:line-through;font-size:.8rem;}
 .cart-unavailable-tag{display:inline-block;margin-top:.3rem;padding:2px 8px;border-radius:99px;background:var(--red);color:#fff;font-size:.68rem;font-weight:700;letter-spacing:.03em;}
 .cart-unavailable-note{font-size:.72rem;color:var(--red);margin-top:.25rem;line-height:1.35;}
+.summary-discount{color:var(--gd);font-weight:600;}
+.disc-results{max-height:230px;overflow-y:auto;border:1.5px solid var(--creamd);border-radius:var(--rsm);margin-top:.4rem;background:var(--white);}
+.disc-res-bar{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:6px 9px;font-size:.75rem;color:var(--tl);background:var(--cream);position:sticky;top:0;}
+.disc-res-bar button{font-weight:700;color:var(--gm);font-size:.75rem;}
+.disc-res-row{display:flex;align-items:center;gap:.5rem;padding:6px 9px;font-size:.8rem;border-bottom:1px solid var(--cream);cursor:pointer;}
+.disc-res-row:hover{background:var(--cream);}
+.disc-res-row small{margin-left:auto;color:var(--tl);white-space:nowrap;}
+.disc-selected{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem;align-items:center;}
+.disc-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:99px;background:var(--gl);color:var(--gd);font-size:.74rem;font-weight:600;}
+.disc-chip.warn{background:var(--redbg);color:var(--red);}
+.disc-chip button{font-size:.7rem;padding:1px 5px;border-radius:99px;color:inherit;opacity:.7;}
+.disc-chip button:hover{opacity:1;}
+.disc-clear{font-size:.74rem;color:var(--tl);text-decoration:underline;margin-left:.3rem;}
+.disc-rule-off{opacity:.55;}
+.card-promo{display:flex;flex-wrap:wrap;gap:3px;margin:.3rem 0 .1rem;}
+.card-promo span{display:inline-block;padding:2px 7px;border-radius:99px;background:var(--gl);color:var(--gd);font-size:.66rem;font-weight:700;line-height:1.3;}
+.summary-discount small{display:block;font-weight:400;opacity:.75;}
+.cart-promo-note{display:inline-block;margin-top:.3rem;padding:2px 8px;border-radius:99px;background:var(--gl);color:var(--gd);font-size:.7rem;font-weight:700;}
 .cart-notes-wrap{margin-top:.9rem;padding-top:.9rem;border-top:1px solid var(--creamd);}
 .cart-notes-label{font-size:.78rem;font-weight:600;color:var(--tm);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:.4rem;}
 .cart-notes-input{width:100%;padding:9px 11px;border-radius:var(--rmd);border:1.5px solid var(--creamd);background:var(--cream);font-size:.845rem;color:var(--td);resize:vertical;min-height:70px;transition:border-color .15s;line-height:1.5;}
@@ -882,6 +900,7 @@ tr.dragging{opacity:.4;}
     <button class="admin-tab"        id="atab-io"      onclick="switchAdminTab('io')">Importar / Exportar</button>
     <button class="admin-tab"        id="atab-stats"   onclick="switchAdminTab('stats')">Estadísticas</button>
     <button class="admin-tab"        id="atab-promos"  onclick="switchAdminTab('promos')">Promociones</button>
+    <button class="admin-tab"        id="atab-discounts" onclick="switchAdminTab('discounts')">Descuentos</button>
     <button class="admin-tab"        id="atab-sellers" onclick="switchAdminTab('sellers')">Vendedores</button>
   </div>
 
@@ -1117,6 +1136,53 @@ tr.dragging{opacity:.4;}
     </div>
   </div>
 
+  <!-- Panel: discounts -->
+  <div class="admin-panel" id="apanel-discounts">
+    <div class="io-card">
+      <div class="form-title">Descuentos del carrito</div>
+      <p class="io-hint">Se aplican solos en el carrito del cliente. Cada producto entra en una sola regla a la vez: si puede entrar en más de una, se aplica la que más descuenta. Los productos agotados no cuentan.</p>
+      <div id="disc-list" style="margin-top:.8rem;"></div>
+    </div>
+    <div class="io-card" style="margin-top:1rem;">
+      <div class="form-title" id="disc-form-title">Nueva regla</div>
+      <div class="form-group">
+        <label class="form-label">Nombre</label>
+        <input class="form-input" id="disc-name" type="text" placeholder="Ej: 3x2 en tinturas">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tipo</label>
+        <select class="form-input" id="disc-type" onchange="onDiscTypeChange()">
+          <option value="xy">Llevá X pagá Y (2x1, 3x2, 10x9...)</option>
+          <option value="qty">Descuento por cantidad</option>
+          <option value="bulk">Descuento por bulto completo</option>
+        </select>
+        <p class="io-hint" id="disc-type-hint" style="margin-top:.4rem;"></p>
+      </div>
+      <div class="form-row" id="disc-f-xy">
+        <div class="form-group"><label class="form-label">Llevás (X)</label><input class="form-input" id="disc-buy" type="number" min="2" step="1" placeholder="3"></div>
+        <div class="form-group"><label class="form-label">Pagás (Y)</label><input class="form-input" id="disc-pay" type="number" min="1" step="1" placeholder="2"></div>
+      </div>
+      <div class="form-group" id="disc-f-qty" style="display:none;">
+        <label class="form-label">Desde cuántas unidades</label>
+        <input class="form-input" id="disc-minqty" type="number" min="2" step="1" placeholder="10">
+      </div>
+      <div class="form-row" id="disc-f-val" style="display:none;">
+        <div class="form-group"><label class="form-label">Descuento</label>
+          <select class="form-input" id="disc-mode"><option value="percent">Porcentaje (%)</option><option value="price">Precio por unidad ($)</option></select></div>
+        <div class="form-group"><label class="form-label">Valor</label><input class="form-input" id="disc-value" type="number" min="0" step="any" placeholder="10"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Productos <span id="disc-sel-count" style="text-transform:none;font-weight:400;"></span></label>
+        <input class="form-input" id="disc-search" type="text" placeholder="Buscar (ej: tintura, magdalena)..." oninput="renderDiscPicker()">
+        <div id="disc-results" class="disc-results"></div>
+        <div id="disc-selected" class="disc-selected"></div>
+        <p class="io-hint" id="disc-bulk-warn" style="display:none;color:var(--red);"></p>
+      </div>
+      <button class="btn-submit" id="disc-save-btn" onclick="saveDiscountRule()">Guardar regla</button>
+      <button class="btn-submit" id="disc-cancel-btn" onclick="resetDiscForm()" style="display:none;background:var(--creamd);color:var(--td);">Cancelar edición</button>
+    </div>
+  </div>
+
   <!-- Panel: sellers -->
   <div class="admin-panel" id="apanel-sellers">
     <div class="io-card">
@@ -1343,7 +1409,7 @@ function getEmptyDB(){
     {name:'Limpieza',  subs:[]},
     {name:'Almacén',   subs:[]},
   ], banner:{text:'',bg:'#e9c46a',fg:'#1a3a2a',active:false},
-  sellers:[], vendor_pin_hash:'', company_wsp:'', promos:[] };
+  sellers:[], vendor_pin_hash:'', company_wsp:'', promos:[], discountRules:[] };
 }
 
 // ─── Supabase row ↔ app object mappers ───
@@ -1394,7 +1460,7 @@ async function loadFromSupabase(fullReload=true){
   if(_firstLoad) showPageLoader(true);
   try {
     if(fullReload){
-      const [cats, banner, pinHash, sellers, vendorPin, companyWsp, vendorPinPlain, promos] = await Promise.all([
+      const [cats, banner, pinHash, sellers, vendorPin, companyWsp, vendorPinPlain, promos, discountRules] = await Promise.all([
         sb.getConfig('categories'),
         sb.getConfig('banner'),
         sb.getConfig('pin_hash'),
@@ -1403,6 +1469,7 @@ async function loadFromSupabase(fullReload=true){
         sb.getConfig('company_wsp'),
         sb.getConfig('vendor_pin_plain'),
         sb.getConfig('promos'),
+        sb.getConfig('discount_rules'),
       ]);
       if(cats)           db.categories      = cats;
       if(banner)         db.banner          = banner;
@@ -1412,6 +1479,7 @@ async function loadFromSupabase(fullReload=true){
       if(companyWsp)     db.company_wsp     = companyWsp;
       if(vendorPinPlain) db.vendor_pin_plain= vendorPinPlain;
       if(promos)         db.promos          = promos;
+      db.discountRules = Array.isArray(discountRules) ? discountRules : [];
     }
 
     // Always load ALL products (bypasses 1000-row limit) — used by admin + stats + search
@@ -1469,10 +1537,11 @@ async function loadFromSupabase(fullReload=true){
       try {
         const newCount = await sb.count('products','order=sort_order.asc');
         // Also check if categories or banner changed
-        const [newCats, newBanner, newSellers] = await Promise.all([
+        const [newCats, newBanner, newSellers, newRules] = await Promise.all([
           sb.getConfig('categories'),
           sb.getConfig('banner'),
           sb.getConfig('sellers'),
+          sb.getConfig('discount_rules'),
         ]);
         const catsChanged   = JSON.stringify(newCats)    !== JSON.stringify(db.categories);
         const bannerChanged = JSON.stringify(newBanner)  !== JSON.stringify(db.banner);
@@ -1487,6 +1556,13 @@ async function loadFromSupabase(fullReload=true){
         }
         if(sellersChanged){
           db.sellers = newSellers || db.sellers;
+        }
+        const _nr = Array.isArray(newRules) ? newRules : [];
+        if(!_discSaving && JSON.stringify(_nr) !== JSON.stringify(db.discountRules||[])){
+          db.discountRules = _nr;
+          if(currentView==='cart') renderCart();
+          if(currentView==='catalog') renderCatalog();
+          if(document.getElementById('apanel-discounts')?.classList.contains('active')) renderDiscountsAdmin();
         }
         if(newCount !== null && newCount !== _totalProducts){
           await loadFromSupabase(true);
@@ -2246,6 +2322,39 @@ function bulkButtonHtml(p){
     \u{1F4E6} +${p.unitsPerCase}
   </button>`;
 }
+// ── Etiquetas de promoción en las tarjetas del catálogo ──
+let _dpIdxKey='', _dpIdx=new Map();
+function _promoShortLabel(r){
+  const val=r.mode==='price'?'$'+fmt(Number(r.value))+' c/u':Number(r.value)+'% off';
+  const many=(r.productIds||[]).length>1;
+  if(r.type==='xy') return r.buy+'x'+r.pay+(many?' · mezclá variedades':'');
+  if(r.type==='qty') return val+' desde '+r.minQty+' u.'+(many?' · mezclá variedades':'');
+  if(r.type==='bulk') return val+' por bulto';
+  return '';
+}
+function _promoIndex(){
+  const rules=(db.discountRules||[]).filter(r=>r&&r.active!==false);
+  const key=JSON.stringify(rules);
+  if(key!==_dpIdxKey){
+    _dpIdxKey=key; _dpIdx=new Map();
+    rules.forEach(r=>{
+      const label=_promoShortLabel(r); if(!label) return;
+      (r.productIds||[]).forEach(id=>{ const k=String(id); if(!_dpIdx.has(k)) _dpIdx.set(k,[]); _dpIdx.get(k).push({label,rule:r}); });
+    });
+  }
+  return _dpIdx;
+}
+function promoBadgesHtml(p){
+  if(!p.inStock) return '';
+  const list=_promoIndex().get(String(p.id)); if(!list||!list.length) return '';
+  const shown=list.filter(x=>x.rule.type!=='bulk'||p.unitsPerCase>0).slice(0,2); // bulto solo si el producto tiene unidades por bulto
+  if(!shown.length) return '';
+  return '<div class="card-promo">'+shown.map(x=>{
+    const label=x.label+(x.rule.type==='bulk'?' ('+p.unitsPerCase+' u.)':'');
+    return '<span title="'+esc(x.rule.name||'').replace(/"/g,'&quot;')+'">🏷 '+esc(label)+'</span>';
+  }).join('')+'</div>';
+}
+
 function renderProductCard(p){
   const imgHtml=p.imgUrl
     ?`<img src="${esc(p.imgUrl)}" alt="${esc(p.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="card-emoji" style="display:none">${p.emoji||'\u{1F4E6}'}</div>`
@@ -2259,6 +2368,7 @@ function renderProductCard(p){
       <div class="card-name">${esc(p.name)}</div>
       ${p.desc?`<div class="card-desc">${esc(p.desc)}</div>`:''}
       ${tagsHtml?`<div class="card-tags">${tagsHtml}</div>`:''}
+      ${promoBadgesHtml(p)}
       <div class="card-price">$${fmt(p.price)}</div>
     </div>
     <div class="card-footer">
@@ -2484,6 +2594,85 @@ function toggleSummary(){
   const open=col.classList.toggle('open');
   btn.classList.toggle('open',open);
 }
+// ══ DESCUENTOS (motor de cálculo) ══
+// Reglas (se guardarán en config 'discount_rules'). Tipos:
+//  xy   : { type:'xy',   productIds:[], buy:X, pay:Y }  → cada X unidades del grupo pagás Y; las gratis son las más baratas
+//  qty  : { type:'qty',  productIds:[], minQty:N, mode:'percent'|'price', value:V } → desde N unidades del grupo, todas con descuento
+//  bulk : { type:'bulk', productIds:[], mode:'percent'|'price', value:V } → por producto, las unidades de bultos completos (unitsPerCase)
+// Cada producto entra en una sola regla: se aplica primero la que más descuenta, y las siguientes
+// ya no usan los productos consumidos. Solo recibe ítems DISPONIBLES (los agotados no cuentan).
+function _r2(n){ return Math.round(n*100)/100; }
+function _unitDiscount(price, mode, value){
+  const d = mode==='price' ? price-value : price*value/100;
+  return Math.min(price, Math.max(0, d));
+}
+function _evalRule(rule, items){
+  const ids=new Set((rule.productIds||[]).map(String));
+  const grp=items.filter(i=>ids.has(String(i.id)) && i.qty>0);
+  const res={rule, discount:0, detail:'', lines:{}, products:grp.map(i=>String(i.id))};
+  if(!grp.length) return res;
+  if(rule.type==='xy'){
+    const X=Number(rule.buy), Y=Number(rule.pay);
+    if(!(X>1) || !(Y>=0) || !(Y<X)) return res;
+    const units=[];
+    grp.forEach(i=>{ for(let k=0;k<i.qty;k++) units.push({id:String(i.id),price:i.price}); });
+    const sets=Math.floor(units.length/X);
+    const free=sets*(X-Y);
+    if(!free) return res;
+    units.sort((a,b)=>a.price-b.price);
+    units.slice(0,free).forEach(u=>{ res.lines[u.id]=(res.lines[u.id]||0)+u.price; });
+    res.detail=sets+' × '+X+'x'+Y+' ('+free+(free===1?' unidad gratis)':' unidades gratis)');
+  } else if(rule.type==='qty'){
+    const total=grp.reduce((s,i)=>s+i.qty,0);
+    if(total<Number(rule.minQty)) return res;
+    grp.forEach(i=>{
+      const d=_unitDiscount(i.price,rule.mode,Number(rule.value))*i.qty;
+      if(d>0) res.lines[String(i.id)]=d;
+    });
+    res.detail=total+' u. '+(rule.mode==='price'?'a $'+rule.value+' c/u':'con '+rule.value+'% off');
+  } else if(rule.type==='bulk'){
+    let cases=0;
+    grp.forEach(i=>{
+      const u=Number(i.unitsPerCase); if(!(u>0)) return;
+      const c=Math.floor(i.qty/u); if(!c) return;
+      const d=_unitDiscount(i.price,rule.mode,Number(rule.value))*c*u;
+      if(d>0){ res.lines[String(i.id)]=d; cases+=c; }
+    });
+    res.products=Object.keys(res.lines); // solo consume los productos que completaron bulto
+    res.detail=cases+(cases===1?' bulto ':' bultos ')+(rule.mode==='price'?'a $'+rule.value+' c/u':'con '+rule.value+'% off');
+  } else return res;
+  Object.keys(res.lines).forEach(k=>{ res.lines[k]=_r2(res.lines[k]); });
+  res.discount=_r2(Object.values(res.lines).reduce((s,v)=>s+v,0));
+  if(!(res.discount>0)){ res.discount=0; res.lines={}; res.detail=''; res.products=[]; }
+  return res;
+}
+// items: [{id,name,price,qty,unitsPerCase}] disponibles → {applied:[{ruleId,name,type,discount,detail,lines}], total}
+function computeDiscounts(items, rules){
+  let pool=(items||[]).filter(i=>i.qty>0);
+  let left=(rules||[]).filter(r=>r && r.active!==false);
+  const applied=[];
+  while(left.length && pool.length){
+    let best=null;
+    left.forEach(r=>{ const e=_evalRule(r,pool); if(e.discount>0 && (!best || e.discount>best.discount)) best=e; });
+    if(!best) break;
+    applied.push({ruleId:best.rule.id, name:best.rule.name||'Descuento', type:best.rule.type,
+                  discount:best.discount, detail:best.detail, lines:best.lines});
+    const used=new Set(best.products);
+    pool=pool.filter(i=>!used.has(String(i.id)));
+    left=left.filter(r=>r!==best.rule);
+  }
+  return {applied, total:_r2(applied.reduce((s,a)=>s+a.discount,0))};
+}
+
+// Totales del carrito: solo ítems disponibles + descuentos aplicados
+function getCartTotals(){
+  const {ok,out}=getCartSplit();
+  const items=ok.map(({item,p})=>({id:p.id,name:p.name,price:p.price,qty:item.qty,unitsPerCase:p.unitsPerCase}));
+  const subtotal=_r2(items.reduce((s,i)=>s+i.price*i.qty,0));
+  const d=computeDiscounts(items,db.discountRules||[]);
+  return {items, subtotal, applied:d.applied, discount:d.total, total:_r2(subtotal-d.total), out};
+}
+
 // ── Stock en el carrito ──
 // Separa los ítems del carrito en disponibles (ok) y agotados (out).
 // Los agotados NO se eliminan del carrito, pero no suman al total ni van al pedido.
@@ -2536,11 +2725,17 @@ function renderCart(){
   }
   empty.style.display='none'; notesWrap.style.display='block';
   let total=0,rowsHtml='';
+  const T=getCartTotals();
+  const discByProd={};
+  T.applied.forEach(a=>Object.keys(a.lines).forEach(id=>{ (discByProd[id]=discByProd[id]||[]).push({name:a.name,amt:a.lines[id]}); }));
   list.innerHTML=cart.map(item=>{
     const _pool2=_allProducts.length>0?_allProducts:db.products;
     const p=_pool2.find(x=>x.id===item.id); if(!p) return '';
     const out=!p.inStock;
     const sub=p.price*item.qty;
+    const pd=out?[]:(discByProd[String(p.id)]||[]);
+    const pdTot=pd.reduce((s,x)=>s+x.amt,0);
+    const promoHtml=pd.map(x=>`<div class="cart-promo-note">🏷 ${esc(x.name)}: −$${fmt(x.amt)}</div>`).join('');
     if(!out){
       total+=sub;
       rowsHtml+=`<div class="summary-row"><span>${esc(p.name)} ${item.qty}-</span><span>$${fmt(sub)}</span></div>`;
@@ -2558,7 +2753,8 @@ function renderCart(){
             onclick="this.select()">
           <button class="qty-btn" onclick="changeQty('${p.id}',1)">+</button>
         </div>
-        ${caseNoteHtml(item.qty,p)}`;
+        ${caseNoteHtml(item.qty,p)}
+        ${promoHtml}`;
     return `<div class="cart-item${out?' cart-item-unavailable':''}">
       <div class="cart-item-img">${imgHtml}</div>
       <div class="cart-item-info">
@@ -2566,28 +2762,35 @@ function renderCart(){
         <div class="cart-item-price">$${fmt(p.price)} c/u</div>
         ${controlsHtml}
       </div>
-      <div class="cart-item-sub">$${fmt(sub)}</div>
+      <div class="cart-item-sub">${pdTot>0?`<span style="text-decoration:line-through;opacity:.5;font-size:.75rem;display:block">$${fmt(sub)}</span>$${fmt(_r2(sub-pdTot))}`:'$'+fmt(sub)}</div>
       <button class="cart-remove" onclick="removeFromCart('${p.id}')">✕</button>
     </div>`;
   }).join('');
+  T.applied.forEach(a=>{
+    rowsHtml+=`<div class="summary-row summary-discount"><span>🏷 ${esc(a.name)}<small>${esc(a.detail)}</small></span><span>−$${fmt(a.discount)}</span></div>`;
+  });
   rows.innerHTML=rowsHtml;
-  document.getElementById('cart-total').textContent='$'+fmt(total);
+  document.getElementById('cart-total').textContent='$'+fmt(T.total);
   const tt=document.getElementById('summary-toggle-total');
-  if(tt) tt.textContent='$'+fmt(total);
+  if(tt) tt.textContent='$'+fmt(T.total);
 }
 
 // Texto limpio para copiar — sin aviso
 function buildOrderText(){
-  const {ok:_okItems}=getCartSplit(); // los agotados no van en el pedido
+  const T=getCartTotals(); // sin agotados y con promociones aplicadas
+  const _okItems=getCartSplit().ok;
   const name=(document.getElementById('cart-client-name')?.value||'').trim();
   const lines=['PEDIDO - Distribuidora Oro Verde'];
   if(name) lines.push('Cliente: '+name);
   lines.push('');
   _okItems.forEach(({item,p})=>lines.push('*'+item.qty+'*- '+p.name));
-  const total=_okItems.reduce((s,{item,p})=>s+p.price*item.qty,0);
   const notes=(document.getElementById('cart-notes').value||'').trim();
+  if(T.applied.length){
+    lines.push('');
+    T.applied.forEach(a=>lines.push('Promo '+a.name+' ('+a.detail+'): -$'+fmt(a.discount)));
+  }
   lines.push('');
-  lines.push('Total estimado: $'+fmt(total));
+  lines.push('Total estimado: $'+fmt(T.total));
   if(notes){ lines.push(''); lines.push('Notas: '+notes); }
   return lines.join('\n');
 }
@@ -2643,6 +2846,176 @@ function switchAdminTab(tab){
   if(tab==='stats')   renderStatsDetail();
   if(tab==='sellers') renderSellersAdmin();
   if(tab==='promos')  renderPromosAdmin();
+  if(tab==='discounts') renderDiscountsAdmin();
+}
+
+// ══ Admin: Descuentos ══
+let _discEditId=null, _discSel=new Set(), _discSaving=false;
+function _discProducts(){ return _allProducts.length>0?_allProducts:db.products; }
+function _discNorm(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+function _discFound(){
+  const q=_discNorm((document.getElementById('disc-search')?.value||'').trim());
+  if(!q) return [];
+  const words=q.split(/\s+/);
+  return _discProducts().filter(p=>{ const h=_discNorm(p.name+' '+p.category+' '+p.subcategory); return words.every(w=>h.includes(w)); });
+}
+function describeDiscountRule(r){
+  const n=(r.productIds||[]).length;
+  const val=r.mode==='price'?'a $'+fmt(Number(r.value))+' c/u':Number(r.value)+'% off';
+  let t;
+  if(r.type==='xy') t='Llevá '+r.buy+' pagá '+r.pay;
+  else if(r.type==='qty') t='Desde '+r.minQty+' u.: '+val;
+  else t='Por bulto completo: '+val;
+  return t+' · '+n+(n===1?' producto':' productos');
+}
+function renderDiscountsAdmin(){
+  const el=document.getElementById('disc-list'); if(!el) return;
+  const rules=db.discountRules||[];
+  el.innerHTML=rules.length?rules.map(r=>`
+    <div class="seller-admin-row${r.active===false?' disc-rule-off':''}" style="align-items:flex-start;gap:.6rem;">
+      <input type="checkbox" ${r.active===false?'':'checked'} onchange="toggleDiscountRule('${escA(r.id)}')" title="Activa / pausada" style="margin-top:3px;">
+      <div style="flex:1;min-width:0;">
+        <div class="seller-admin-name">${esc(r.name||'Sin nombre')}</div>
+        <div class="seller-admin-phone">${esc(describeDiscountRule(r))}${r.active===false?' · pausada':''}</div>
+      </div>
+      <button class="seller-admin-del" onclick="editDiscountRule('${escA(r.id)}')" title="Editar">✎</button>
+      <button class="seller-admin-del" onclick="deleteDiscountRule('${escA(r.id)}')" title="Eliminar" style="color:var(--red);">✕</button>
+    </div>`).join(''):'<p class="io-hint">No hay descuentos todavía. Creá el primero abajo.</p>';
+  onDiscTypeChange(); renderDiscPicker();
+}
+function onDiscTypeChange(){
+  const t=document.getElementById('disc-type').value;
+  document.getElementById('disc-f-xy').style.display=t==='xy'?'grid':'none';
+  document.getElementById('disc-f-qty').style.display=t==='qty'?'block':'none';
+  document.getElementById('disc-f-val').style.display=t==='xy'?'none':'grid';
+  document.getElementById('disc-type-hint').textContent={
+    xy:'Las unidades de todos los productos elegidos se suman: cada X unidades pagás Y. La unidad gratis es la más barata del grupo.',
+    qty:'Cuando el cliente lleva esa cantidad o más entre los productos elegidos, TODAS esas unidades llevan el descuento.',
+    bulk:'Cada producto se evalúa por separado: las unidades que completan bultos (según "unidades por bulto" del producto) llevan el descuento.'
+  }[t];
+  renderDiscSelected();
+}
+function renderDiscPicker(){
+  const box=document.getElementById('disc-results'); if(!box) return;
+  const hasQ=(document.getElementById('disc-search').value||'').trim();
+  if(!hasQ){ box.innerHTML='<div class="disc-res-bar"><span>Escribí para buscar productos</span></div>'; return; }
+  const found=_discFound();
+  if(!found.length){ box.innerHTML='<div class="disc-res-bar"><span>Sin resultados</span></div>'; return; }
+  const pending=found.filter(p=>!_discSel.has(String(p.id))).length;
+  box.innerHTML='<div class="disc-res-bar"><span>'+found.length+' resultado'+(found.length===1?'':'s')+(found.length>60?' (se muestran 60)':'')+'</span>'
+    +(pending?`<button onclick="addAllDiscResults()">+ Agregar los ${pending}</button>`:'')+'</div>'
+    +found.slice(0,60).map(p=>`<label class="disc-res-row"><input type="checkbox" ${_discSel.has(String(p.id))?'checked':''} onchange="toggleDiscProduct('${escA(String(p.id))}')"><span>${esc(p.name)}</span><small>$${fmt(p.price)}${p.inStock?'':' · agotado'}</small></label>`).join('');
+}
+function renderDiscSelected(){
+  const el=document.getElementById('disc-selected'); if(!el) return;
+  const type=document.getElementById('disc-type').value;
+  const byId=new Map(_discProducts().map(p=>[String(p.id),p]));
+  document.getElementById('disc-sel-count').textContent=_discSel.size?'('+_discSel.size+' elegidos)':'';
+  let warns=0;
+  el.innerHTML=_discSel.size?[..._discSel].map(id=>{
+    const p=byId.get(id);
+    const bad=!p||(type==='bulk'&&!(p.unitsPerCase>0));
+    if(bad) warns++;
+    return `<span class="disc-chip${bad?' warn':''}" title="${bad?(p?'Sin unidades por bulto: no recibiría descuento':'Este producto ya no existe'):''}">${esc(p?p.name:'(producto eliminado)')}<button onclick="toggleDiscProduct('${escA(id)}')" title="Quitar">✕</button></span>`;
+  }).join('')+'<button class="disc-clear" onclick="clearDiscSelection()">Quitar todos</button>'
+   :'<p class="io-hint" style="margin-top:0">Todavía no elegiste productos.</p>';
+  const w=document.getElementById('disc-bulk-warn');
+  if(w){ w.style.display=(type==='bulk'&&warns)?'block':'none';
+    w.textContent=warns+(warns===1?' producto marcado en rojo no tiene':' productos marcados en rojo no tienen')+' "unidades por bulto" cargadas: no recibirían descuento.'; }
+}
+function toggleDiscProduct(id){
+  id=String(id);
+  if(_discSel.has(id)) _discSel.delete(id); else _discSel.add(id);
+  const box=document.getElementById('disc-results'); const st=box?box.scrollTop:0;
+  renderDiscPicker(); if(box) box.scrollTop=st;
+  renderDiscSelected();
+}
+function addAllDiscResults(){ _discFound().forEach(p=>_discSel.add(String(p.id))); renderDiscPicker(); renderDiscSelected(); }
+function clearDiscSelection(){ _discSel=new Set(); renderDiscPicker(); renderDiscSelected(); }
+function resetDiscForm(){
+  _discEditId=null; _discSel=new Set();
+  ['disc-name','disc-buy','disc-pay','disc-minqty','disc-value','disc-search'].forEach(i=>{ document.getElementById(i).value=''; });
+  document.getElementById('disc-type').value='xy';
+  document.getElementById('disc-mode').value='percent';
+  document.getElementById('disc-form-title').textContent='Nueva regla';
+  document.getElementById('disc-save-btn').textContent='Guardar regla';
+  document.getElementById('disc-cancel-btn').style.display='none';
+  onDiscTypeChange(); renderDiscPicker();
+}
+function editDiscountRule(id){
+  const r=(db.discountRules||[]).find(x=>x.id===id); if(!r) return;
+  _discEditId=id; _discSel=new Set((r.productIds||[]).map(String));
+  document.getElementById('disc-name').value=r.name||'';
+  document.getElementById('disc-type').value=r.type||'xy';
+  document.getElementById('disc-buy').value=r.buy??'';
+  document.getElementById('disc-pay').value=r.pay??'';
+  document.getElementById('disc-minqty').value=r.minQty??'';
+  document.getElementById('disc-mode').value=r.mode||'percent';
+  document.getElementById('disc-value').value=r.value??'';
+  document.getElementById('disc-search').value='';
+  document.getElementById('disc-form-title').textContent='Editar regla';
+  document.getElementById('disc-save-btn').textContent='Guardar cambios';
+  document.getElementById('disc-cancel-btn').style.display='block';
+  onDiscTypeChange(); renderDiscPicker();
+  document.getElementById('disc-form-title').scrollIntoView({behavior:'smooth',block:'start'});
+}
+// Guarda en config y verifica que el servidor lo haya aceptado (saveConfig recarga y no lanza error)
+async function _persistDiscountRules(okMsg, verify){
+  _discSaving=true;
+  try{ await saveConfig('discount_rules', db.discountRules); }
+  finally{ _discSaving=false; }
+  const ok=!!verify(db.discountRules||[]);
+  if(ok) showToast(okMsg,'success');
+  else showToast('No se pudo guardar el descuento. Probá de nuevo.','error');
+  renderDiscountsAdmin();
+  return ok;
+}
+function saveDiscountRule(){
+  const name=document.getElementById('disc-name').value.trim();
+  const type=document.getElementById('disc-type').value;
+  if(!name){ showToast('Poné un nombre a la regla','error'); return; }
+  if(!_discSel.size){ showToast('Elegí al menos un producto','error'); return; }
+  const rule={id:_discEditId||('d'+Date.now()), name, type, active:true, productIds:[..._discSel]};
+  if(_discEditId){ const old=(db.discountRules||[]).find(r=>r.id===_discEditId); if(old) rule.active=old.active!==false; }
+  if(type==='xy'){
+    const buy=Number(document.getElementById('disc-buy').value), pay=Number(document.getElementById('disc-pay').value);
+    if(!Number.isInteger(buy)||!Number.isInteger(pay)||buy<2||pay<1||pay>=buy){ showToast('"Llevás" debe ser 2 o más y "Pagás" menor que "Llevás" (ej: 3 y 2)','error'); return; }
+    rule.buy=buy; rule.pay=pay;
+  } else {
+    if(type==='qty'){
+      const minQty=Number(document.getElementById('disc-minqty').value);
+      if(!Number.isInteger(minQty)||minQty<2){ showToast('Indicá desde cuántas unidades aplica (2 o más)','error'); return; }
+      rule.minQty=minQty;
+    }
+    const mode=document.getElementById('disc-mode').value;
+    const value=Number(document.getElementById('disc-value').value);
+    if(!(value>0)){ showToast('Indicá el valor del descuento','error'); return; }
+    if(mode==='percent'&&value>=100){ showToast('El porcentaje debe ser menor a 100','error'); return; }
+    rule.mode=mode; rule.value=value;
+    if(type==='bulk'){
+      const byId=new Map(_discProducts().map(p=>[String(p.id),p]));
+      const bad=rule.productIds.filter(id=>{ const p=byId.get(id); return p&&!(p.unitsPerCase>0); }).length;
+      if(bad && !confirm(bad+(bad===1?' producto no tiene':' productos no tienen')+' "unidades por bulto" y no recibirían descuento. ¿Guardar igual?')) return;
+    }
+  }
+  if(!db.discountRules) db.discountRules=[];
+  const i=db.discountRules.findIndex(r=>r.id===rule.id);
+  if(i>=0) db.discountRules[i]=rule; else db.discountRules.push(rule);
+  const wasEdit=!!_discEditId;
+  _persistDiscountRules(wasEdit?'Regla actualizada':'Regla guardada', rs=>rs.some(r=>r.id===rule.id&&r.name===rule.name)).then(ok=>{ if(ok) resetDiscForm(); });
+}
+function toggleDiscountRule(id){
+  const r=(db.discountRules||[]).find(x=>x.id===id); if(!r) return;
+  r.active=(r.active===false);
+  const want=r.active;
+  _persistDiscountRules(want?'Regla activada':'Regla pausada', rs=>rs.some(x=>x.id===id&&(x.active!==false)===want));
+}
+function deleteDiscountRule(id){
+  const r=(db.discountRules||[]).find(x=>x.id===id); if(!r) return;
+  if(!confirm('¿Eliminar la regla "'+(r.name||'sin nombre')+'"?')) return;
+  db.discountRules=db.discountRules.filter(x=>x.id!==id);
+  if(_discEditId===id) resetDiscForm();
+  _persistDiscountRules('Regla eliminada', rs=>!rs.some(x=>x.id===id));
 }
 
 function renderStatsDetail(){
