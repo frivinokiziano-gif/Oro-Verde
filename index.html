@@ -212,6 +212,10 @@ a{text-decoration:none;color:inherit;}
 .disc-chip button:hover{opacity:1;}
 .disc-clear{font-size:.74rem;color:var(--tl);text-decoration:underline;margin-left:.3rem;}
 .disc-rule-off{opacity:.55;}
+.card-hint{font-size:.7rem;color:var(--gd);background:var(--gl);border-radius:var(--rsm);padding:4px 7px;margin-top:.35rem;line-height:1.35;}
+.cart-hints{margin:.7rem 0 .2rem;padding:.7rem .85rem;border-radius:var(--rsm);background:var(--gl);color:var(--gd);}
+.cart-hints-title{font-weight:700;font-size:.8rem;margin-bottom:.25rem;}
+.cart-hint-row{font-size:.78rem;line-height:1.4;padding:.15rem 0;}
 .card-promo{display:flex;flex-wrap:wrap;gap:3px;margin:.3rem 0 .1rem;}
 .card-promo span{display:inline-block;padding:2px 7px;border-radius:99px;background:var(--gl);color:var(--gd);font-size:.66rem;font-weight:700;line-height:1.3;}
 .summary-discount small{display:block;font-weight:400;opacity:.75;}
@@ -2380,7 +2384,7 @@ function renderProductCard(p){
               onfocus="this.select()">
             <button class="qty-btn" onclick="changeQty('${p.id}',1)">+</button>
             <button class="cart-remove-sm" onclick="removeFromCart('${p.id}')">\u2715</button>
-          </div>${caseNoteHtml(qty,p)}`
+          </div>${caseNoteHtml(qty,p)}${cardHintSlotHtml(p)}`
         :`<button class="btn-add-cart" onclick="addToCart('${p.id}')" ${p.inStock?'':'disabled'}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
             ${p.inStock?'Agregar':'Agotado'}
@@ -2537,7 +2541,7 @@ function _updateCardFooter(id){
         onchange="setQty('${id}',this.value)" onfocus="this.select()">
       <button class="qty-btn" onclick="changeQty('${id}',1)">+</button>
       <button class="cart-remove-sm" onclick="removeFromCart('${id}')">✕</button>
-    </div>${caseNoteHtml(qty,p)}${bulkButtonHtml(p)}`;
+    </div>${caseNoteHtml(qty,p)}${cardHintSlotHtml(p)}${bulkButtonHtml(p)}`;
   } else {
     footer.innerHTML=`<button class="btn-add-cart" onclick="addToCart('${id}')" ${p&&p.inStock?'':'disabled'}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="13" height="13"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Agregar
@@ -2586,6 +2590,7 @@ function updateBadge(){
     if(fabBadge) fabBadge.textContent=n>99?'99+':n;
     fab.style.bottom='16px'; // default, scroll listener adjusts if needed
   }
+  _refreshCardHints();
 }
 function toggleSummary(){
   const col=document.getElementById('summary-collapsible');
@@ -2671,6 +2676,66 @@ function getCartTotals(){
   const subtotal=_r2(items.reduce((s,i)=>s+i.price*i.qty,0));
   const d=computeDiscounts(items,db.discountRules||[]);
   return {items, subtotal, applied:d.applied, discount:d.total, total:_r2(subtotal-d.total), out};
+}
+
+// ── Avisos: "sumá unidades y entrás en el descuento" ──
+// Solo avisa si, al agregar esas unidades, la regla realmente se aplicaría (se verifica con el motor).
+function getPromoHints(){
+  const rules=(db.discountRules||[]).filter(r=>r&&r.active!==false);
+  if(!rules.length||!cart.length) return [];
+  const items=getCartSplit().ok.map(({item,p})=>({id:p.id,name:p.name,price:p.price,qty:item.qty,unitsPerCase:p.unitsPerCase}));
+  if(!items.length) return [];
+  const base=computeDiscounts(items,rules).total;
+  const works=(id,n,ruleId)=>{
+    const sim=computeDiscounts(items.map(i=>String(i.id)===String(id)?{...i,qty:i.qty+n}:i),rules);
+    return sim.total>base+0.001 && sim.applied.some(a=>a.ruleId===ruleId);
+  };
+  const u=n=>n+(n===1?' unidad':' unidades');
+  const hints=[];
+  rules.forEach(r=>{
+    const ids=new Set((r.productIds||[]).map(String));
+    const grp=items.filter(i=>ids.has(String(i.id)));
+    if(!grp.length) return;
+    const units=grp.reduce((s,i)=>s+i.qty,0);
+    const many=ids.size>1;
+    const v=Number(r.value);
+    if(r.type==='xy'){
+      const X=Number(r.buy), Y=Number(r.pay);
+      if(!(X>1)||!(Y>=0)||!(Y<X)) return;
+      const rem=units%X; if(!rem) return;
+      const miss=X-rem;
+      if(works(grp[0].id,miss,r.id)) hints.push({ids:grp.map(i=>String(i.id)),text:r.name+': sumá '+u(miss)+' más'+(many?' (podés mezclar variedades)':'')+' y llevás '+X+'x'+Y});
+    } else if(r.type==='qty'){
+      const min=Number(r.minQty); if(!(min>0)||units>=min) return;
+      const miss=min-units;
+      if(works(grp[0].id,miss,r.id)) hints.push({ids:grp.map(i=>String(i.id)),text:r.name+': sumá '+u(miss)+' más'+(many?' (podés mezclar variedades)':'')+(r.mode==='price'?' y todas quedan a $'+fmt(v)+' c/u':' y todas llevan '+v+'% off')});
+    } else if(r.type==='bulk'){
+      grp.forEach(i=>{
+        const bu=Number(i.unitsPerCase); if(!(bu>0)) return;
+        const rem=i.qty%bu; if(!rem) return;
+        const miss=bu-rem;
+        if(works(i.id,miss,r.id)) hints.push({ids:[String(i.id)],text:r.name+': sumá '+u(miss)+' más de '+i.name+' para completar el bulto de '+bu+(r.mode==='price'?' y llevarlo a $'+fmt(v)+' c/u':' y llevar '+v+'% off')});
+      });
+    }
+  });
+  return hints;
+}
+function cardHintSlotHtml(p){
+  const h=getPromoHints().find(x=>x.ids.includes(String(p.id)));
+  return `<div class="card-hint-slot" data-pid="${esc(String(p.id))}">${h?`<div class="card-hint">💡 ${esc(h.text)}</div>`:''}</div>`;
+}
+// Refresca los avisos de las tarjetas que ya están en pantalla (cambiar una cantidad afecta a las del mismo grupo)
+function _refreshCardHints(){
+  const slots=document.querySelectorAll('.card-hint-slot'); if(!slots.length) return;
+  const hints=getPromoHints();
+  slots.forEach(sl=>{
+    const h=hints.find(x=>x.ids.includes(sl.dataset.pid));
+    sl.innerHTML=h?`<div class="card-hint">💡 ${esc(h.text)}</div>`:'';
+  });
+}
+function cartHintsBoxHtml(hints){
+  if(!hints.length) return '';
+  return '<div class="cart-hints"><div class="cart-hints-title">💡 Podés ahorrar más</div>'+hints.map(h=>'<div class="cart-hint-row">'+esc(h.text)+'</div>').join('')+'</div>';
 }
 
 // ── Stock en el carrito ──
@@ -2765,7 +2830,7 @@ function renderCart(){
       <div class="cart-item-sub">${pdTot>0?`<span style="text-decoration:line-through;opacity:.5;font-size:.75rem;display:block">$${fmt(sub)}</span>$${fmt(_r2(sub-pdTot))}`:'$'+fmt(sub)}</div>
       <button class="cart-remove" onclick="removeFromCart('${p.id}')">✕</button>
     </div>`;
-  }).join('');
+  }).join('')+cartHintsBoxHtml(getPromoHints());
   T.applied.forEach(a=>{
     rowsHtml+=`<div class="summary-row summary-discount"><span>🏷 ${esc(a.name)}<small>${esc(a.detail)}</small></span><span>−$${fmt(a.discount)}</span></div>`;
   });
