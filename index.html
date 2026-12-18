@@ -1548,6 +1548,7 @@ async function loadFromSupabase(fullReload=true){
   }
 
   refreshCartStock(); // el stock de lo que hay en el carrito puede haber cambiado
+  flushOrderQueue();  // reintenta pedidos que no se pudieron registrar antes
 
   if(!_pollTimer && sbConfigured){
     _pollTimer = setInterval(async ()=>{
@@ -1964,6 +1965,7 @@ function sendToSeller(idx){
   if(!_cartHasAvailable()) return;
   const text = encodeURIComponent(buildOrderText());
   window.open(`https://wa.me/${seller.phone}?text=${text}`, '_blank');
+  logOrder();
   closeSellerModal();
 }
 
@@ -1993,6 +1995,7 @@ function sendNoVendorForm(){
     address:    address,
     order:      orderText,
   }).then(()=>{
+    logOrder();
     btn.disabled=false; btn.textContent='Enviar';
     closeNoVendorModal();
     ['nv-name','nv-phone','nv-address'].forEach(id=>document.getElementById(id).value='');
@@ -2057,6 +2060,7 @@ function checkVendorPin(){
   const text = encodeURIComponent('🏪 PEDIDO DE VENDEDOR\n'+buildOrderText());
   closeVendorPinModal();
   window.open(`https://wa.me/${companyPhone}?text=${text}`, '_blank');
+  logOrder();
 }
 
 // ── Sellers admin ──
@@ -2593,6 +2597,7 @@ function askClearCart(){
 function closeClearModal(){ document.getElementById('clear-overlay').classList.remove('show'); }
 function confirmClearCart(){ closeClearModal(); clearCart(); }
 function clearCart(){
+  _lastOrderSig='';
   cart=[];saveCart();updateBadge();renderCart();
   const n=document.getElementById('cart-client-name');
   const t=document.getElementById('cart-notes');
@@ -2759,6 +2764,65 @@ function cartHintsBoxHtml(hints){
   return '<div class="cart-hints"><div class="cart-hints-title">💡 Podés ahorrar más</div>'+hints.map(h=>'<div class="cart-hint-row">'+esc(h.text)+'</div>').join('')+'</div>';
 }
 
+// ── Registro de pedidos (tabla orders en Supabase) ──
+// Se registra el pedido INICIADO al tocar enviar/copiar. Nunca debe trabar ni demorar el envío:
+// todo va en segundo plano, con errores silenciosos. Si falla por red/servidor se guarda en el
+// dispositivo y se reintenta la próxima vez que se abra la página o se envíe otro pedido.
+const ORDERS_QUEUE_KEY='ov_orders_queue';
+let _lastOrderSig='', _lastOrderAt=0, _flushingOrders=false;
+function _uuid(){
+  if(window.crypto&&crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{ const r=Math.random()*16|0; return (c==='x'?r:(r&3|8)).toString(16); });
+}
+function _buildOrderRecord(){
+  const T=getCartTotals(); if(!T.items.length) return null;
+  const pool=_allProducts.length>0?_allProducts:db.products;
+  const perLine={};
+  T.applied.forEach(a=>Object.keys(a.lines).forEach(k=>{ perLine[k]=(perLine[k]||0)+a.lines[k]; }));
+  return {
+    id:_uuid(),
+    items:T.items.map(i=>{
+      const p=pool.find(x=>String(x.id)===String(i.id));
+      return {id:String(i.id),name:i.name,category:(p&&p.category)||'',qty:i.qty,price:i.price,discount:_r2(perLine[String(i.id)]||0)};
+    }),
+    subtotal:T.subtotal, discount:T.discount, total:T.total,
+    promos:T.applied.map(a=>({ruleId:a.ruleId,name:a.name,type:a.type,discount:a.discount}))
+  };
+}
+// 'ok' | 'retry' (red/servidor/tabla sin crear: se reintenta luego) | 'drop' (dato inválido: no se reintenta)
+async function _sendOrderRecord(rec){
+  try{
+    const r=await fetch(`${SB_URL}/rest/v1/orders`,{method:'POST',headers:sb._h({'Prefer':'resolution=ignore-duplicates,return=minimal'}),body:JSON.stringify(rec)});
+    if(r.ok) return 'ok';
+    return (r.status===400||r.status===413||r.status===422)?'drop':'retry';
+  }catch(e){ return 'retry'; }
+}
+function _ordersQueueRead(){ try{ return JSON.parse(localStorage.getItem(ORDERS_QUEUE_KEY)||'[]'); }catch(e){ return []; } }
+function _ordersQueueWrite(q){ try{ localStorage.setItem(ORDERS_QUEUE_KEY,JSON.stringify(q.slice(-50))); }catch(e){} }
+async function flushOrderQueue(){
+  if(_flushingOrders||!sbConfigured) return;
+  const q=_ordersQueueRead(); if(!q.length) return;
+  _flushingOrders=true;
+  try{
+    const left=[];
+    for(const rec of q){ if(await _sendOrderRecord(rec)==='retry') left.push(rec); }
+    _ordersQueueWrite(left);
+  } finally { _flushingOrders=false; }
+}
+async function logOrder(){
+  try{
+    if(!sbConfigured) return;
+    const rec=_buildOrderRecord(); if(!rec) return;
+    // mismo carrito enviado/copiado varias veces seguidas = un solo pedido
+    const sig=JSON.stringify(rec.items.map(i=>[i.id,i.qty]))+'|'+rec.total;
+    if(sig===_lastOrderSig && Date.now()-_lastOrderAt<30*60*1000) return;
+    _lastOrderSig=sig; _lastOrderAt=Date.now();
+    const res=await _sendOrderRecord(rec);
+    if(res==='retry'){ rec.created_at=new Date().toISOString(); const q=_ordersQueueRead(); q.push(rec); _ordersQueueWrite(q); }
+    else flushOrderQueue();
+  }catch(e){ /* silencioso: el registro nunca bloquea el pedido */ }
+}
+
 // ── Stock en el carrito ──
 // Separa los ítems del carrito en disponibles (ok) y agotados (out).
 // Los agotados NO se eliminan del carrito, pero no suman al total ni van al pedido.
@@ -2889,6 +2953,7 @@ function closeCopyModal(){ document.getElementById('copied-overlay').classList.r
 function doCopy(){
   if(!_cartHasAvailable()) return;
   const text=buildOrderText();
+  logOrder();
   if(navigator.clipboard&&window.isSecureContext){
     navigator.clipboard.writeText(text).then(()=>{showToast('Pedido copiado','success');closeCopyModal();}).catch(()=>fallbackCopy(text));
   } else { fallbackCopy(text); }
