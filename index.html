@@ -449,6 +449,8 @@ a{text-decoration:none;color:inherit;}
 .btn-submit:hover{background:var(--gm);}
 .btn-cancel-edit{width:100%;padding:8px;border-radius:var(--rmd);border:1.5px solid var(--creamd);background:transparent;color:var(--tm);font-size:.845rem;margin-top:.35rem;}
 .btn-cancel-edit:hover{border-color:var(--red);color:var(--red);}
+.btn-submit.btn-danger,.btn-submit.btn-danger:hover{background:var(--red);}
+.btn-submit.btn-danger:hover{filter:brightness(.9);}
 
 /* Admin table */
 .admin-table-card{background:var(--white);border-radius:var(--rlg);padding:1.1rem;box-shadow:var(--ssm);overflow-x:auto;}
@@ -580,6 +582,17 @@ tr.dragging{opacity:.4;}
     <p class="pin-subtitle">Te vamos a redirigir a WhatsApp con tu pedido</p>
     <div id="seller-list"></div>
     <div class="pin-close" onclick="closeSellerModal()">Cancelar</div>
+  </div>
+</div>
+
+<!-- Confirmar vaciar carrito -->
+<div id="clear-overlay" class="modal-overlay">
+  <div class="modal-bg" onclick="closeClearModal()"></div>
+  <div class="modal-box contact-box" style="width:min(360px,92vw);text-align:center;">
+    <h2>¿Seguro que querés vaciar el carrito?</h2>
+    <p class="pin-subtitle" id="clear-subtitle" style="text-align:center;margin-bottom:1.2rem;"></p>
+    <button class="btn-submit btn-danger" onclick="confirmClearCart()">Sí, vaciar carrito</button>
+    <button class="btn-cancel-edit" onclick="closeClearModal()">No, volver al carrito</button>
   </div>
 </div>
 
@@ -878,7 +891,7 @@ tr.dragging{opacity:.4;}
           Soy vendedor
         </button>
       </div>
-      <button class="btn-clear-cart" onclick="clearCart()">Vaciar carrito</button>
+      <button class="btn-clear-cart" onclick="askClearCart()">Vaciar carrito</button>
     </div>
   </div>
 </div>
@@ -2571,6 +2584,14 @@ function setQty(id,val){
   if(!_updateCardFooter(id)) renderCatalog();
   if(currentView==='cart') renderCart();
 }
+function askClearCart(){
+  if(!cart.length) return;
+  const n=cart.length, units=cart.reduce((s,i)=>s+i.qty,0);
+  document.getElementById('clear-subtitle').textContent='Vas a quitar '+n+(n===1?' producto':' productos')+' ('+units+(units===1?' unidad':' unidades')+') y borrar el nombre del cliente y las notas. Esto no se puede deshacer.';
+  document.getElementById('clear-overlay').classList.add('show');
+}
+function closeClearModal(){ document.getElementById('clear-overlay').classList.remove('show'); }
+function confirmClearCart(){ closeClearModal(); clearCart(); }
 function clearCart(){
   cart=[];saveCart();updateBadge();renderCart();
   const n=document.getElementById('cart-client-name');
